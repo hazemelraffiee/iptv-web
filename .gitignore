@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+
+# local env overrides (no provider secrets — those live in each user's browser)
+.env
+.env.local
+.env.*.local
+
+# wrangler / cloudflare
+.wrangler/
+
+# logs
+*.log
+npm-debug.log*
+
+# editor / OS
+.DS_Store
+.vscode/
+.idea/

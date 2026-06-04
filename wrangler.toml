@@ -1,0 +1,11 @@
+# Cloudflare Pages config. The static site is built to dist/ and the Functions
+# under functions/ are deployed automatically alongside it.
+#
+# Local prod-shape testing:  npm run build && npm run pages:dev
+# Deploy:                    npx wrangler pages deploy dist
+#
+# Optional SSRF allow-list (production): set as a Pages env var, e.g.
+#   npx wrangler pages secret put ALLOWED_HOSTS   # or set it in the dashboard
+name = "iptv-web"
+pages_build_output_dir = "dist"
+compatibility_date = "2024-09-23"
