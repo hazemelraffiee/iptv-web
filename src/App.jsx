@@ -124,7 +124,7 @@ function Browser({ kind }) {
   const [seriesPick, setSeriesPick] = useState(null)
 
   const debouncedSearch = useDebounce(search, 200)
-  const searching = debouncedSearch.trim() !== ''
+  const searching = debouncedSearch.trim().length >= 2
 
   const { data: cats = [], isLoading: catsLoading } = useCategories(kind)
   const { data: streamData, isLoading: streamsLoading } = useStreams(kind, activeCat)
@@ -151,7 +151,7 @@ function Browser({ kind }) {
 
   const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
-    if (!q) return sourceItems
+    if (q.length < 2) return sourceItems
     return sourceItems.filter((i) =>
       (i.name || i.title || '').toLowerCase().includes(q),
     )
