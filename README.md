@@ -58,7 +58,7 @@ stored on the server.
 ```
 browser ─/api/player_api.php?…&username&password&__base=<b64>─► proxy ─► provider
 browser ─/stream/play?type=live&id=…&u&p&__base=<b64>────────► proxy ─► provider
-manifest segments ─/stream/seg?u=<b64url(abs url)>───────────► proxy ─► CDN
+manifest segments ─/stream/seg?u=<b64url(abs url)>&s=<hmac sig>► proxy ─► CDN
 ```
 
 One **shared core** (`shared/proxy.js`) implements the proxy; two thin adapters
@@ -122,19 +122,22 @@ src/
 
 ```bash
 npm install
+cp .env.example .env        # provides PROXY_SECRET (required for HLS)
 npm run dev
 ```
 
 Open http://localhost:5173, enter your provider URL / username / password.
 
-(`.env` only holds non-secret config — a cache buster and an optional
-`ALLOWED_HOSTS`. There are no provider credentials in config; copy
-`.env.example` if you want to tweak them.)
+`.env` holds no provider credentials — just a cache buster, an optional
+`ALLOWED_HOSTS`, and **`PROXY_SECRET`**. The placeholder in `.env.example` keeps
+dev working; without a secret, live **HLS** fails closed (see
+[Security](#security)). For a real value: `openssl rand -hex 32`.
 
 ## Deploy to Cloudflare Pages
 
 ```bash
 npm run build                 # → dist/ (static) + functions/ deployed alongside
+npx wrangler pages secret put PROXY_SECRET   # required — paste `openssl rand -hex 32`
 npx wrangler pages deploy dist
 ```
 
@@ -142,11 +145,16 @@ npx wrangler pages deploy dist
 serves everything else as static assets. `wrangler.toml` sets the project name
 and output dir.
 
+**`PROXY_SECRET` is required** (see [Security](#security)): the proxy signs every
+rewritten HLS segment URL with it. Set it once as a Pages secret; without it,
+live HLS fails closed (movies/series still play).
+
 ### Prod-shape local testing
 
 ```bash
 npm run build
-npm run pages:dev             # wrangler pages dev dist — exercises the Functions
+cp .dev.vars.example .dev.vars   # wrangler reads .dev.vars, not .env
+npm run pages:dev                # wrangler pages dev dist — exercises the Functions
 ```
 
 > Note: local wrangler serves over HTTP, so it validates the **Function logic**,
@@ -154,21 +162,44 @@ npm run pages:dev             # wrangler pages dev dist — exercises the Functi
 
 ## Security
 
-The proxy is a stateless forwarder with always-on, in-core guards
-(`shared/proxy.js`):
+The proxy is a stateless forwarder. For a **public** deploy the controls below
+matter in roughly this order:
 
-- **SSRF guard** — refuses `__base`/segment hosts that are localhost or
-  private/reserved IP literals (`127.*`, `10.*`, `192.168.*`, `172.16–31.*`,
-  `169.254.*`, `::1`, ULA/link-local), on every redirect hop.
-- **Method/path allow-list** — GET only; `/api` limited to `player_api.php` &
-  `xmltv.php`; `/stream/play` constrained to the `live|movie|series` enum.
-- **Optional `ALLOWED_HOSTS`** — comma-separated hostnames; when set, the proxy
-  only forwards to those hosts. Set it as a **Pages env var** in production.
+1. **Cloudflare Access (primary public gate).** Gate the whole site with
+   **Cloudflare Access** (Zero-Trust, no code) so only authorized users can
+   reach the proxy at all. This is the control that decides *who* can use it;
+   everything below assumes a determined caller may still reach the edge.
+   Consider a WAF rate-limit rule too.
 
-For any **public** deploy, also gate the site with **Cloudflare Access**
-(Zero-Trust, no code) so only authorized users can reach the proxy, and consider
-a WAF rate-limit rule. Note that **localStorage creds are readable by page JS**
-(XSS) — keep the app free of third-party scripts.
+2. **`PROXY_SECRET` (required) — signed segment URLs.** Without it, anyone who
+   found the URL could use `/stream/seg?u=<any URL>` as a free bandwidth relay
+   to arbitrary hosts (an open proxy). The fix: on manifest rewrite the proxy
+   **HMAC-SHA256-signs** each wrapped absolute URL with `PROXY_SECRET`, and
+   `/stream/seg` re-fetches a URL **only if its signature verifies** — so it
+   serves only URLs it minted itself. It's **fail-closed**: with no secret,
+   manifests refuse to sign (500) and `/stream/seg` refuses to serve (403).
+   This affects **HLS only** — movies/series (`.mp4`) and the live MPEG-TS
+   fallback (`.ts`) stream straight through and don't depend on the secret.
+   Set it as a Pages secret (`npx wrangler pages secret put PROXY_SECRET`,
+   value from `openssl rand -hex 32`); locally it lives in `.env` / `.dev.vars`.
+
+3. **`/stream/play` path hardening.** The `${base}/{type}/{u}/{p}/{id}.{ext}`
+   shape is kept rigid: `type` ∈ `live|movie|series`, `id` is `[A-Za-z0-9._-]`
+   (no `.`/`..`), `ext` is `[A-Za-z0-9]{1,5}`, and `u`/`p` reject path
+   separators / whitespace / control chars — so `id=../../x` and friends 400.
+
+4. **SSRF guard (always on).** Refuses `__base`/segment hosts that are localhost
+   or private/reserved IP literals (`127.*`, `10.*`, `192.168.*`,
+   `172.16–31.*`, `169.254.*`, `100.64–127.*`, `::1`, ULA/link-local), on
+   every redirect hop. GET only; `/api` limited to `player_api.php` & `xmltv.php`.
+
+5. **`ALLOWED_HOSTS` (optional host-pin).** Comma-separated hostnames; when set,
+   pins `/api` + `/stream/play` to those hosts. It **intentionally does not gate
+   `/stream/seg`** (segment CDNs are unpredictable) — the signature does that.
+   Set it as a **Pages env var** if you want the extra pin.
+
+Note that **localStorage creds are readable by page JS** (XSS) — keep the app
+free of third-party scripts.
 
 Found a vulnerability? Please open an issue (or a private security advisory on
 GitHub) rather than a public PR with exploit details.
@@ -207,7 +238,8 @@ in the proxy, UI/accessibility polish, tests, and docs.
 ### Sanity-checking the proxy core
 
 The core is plain JS with no DOM dependency, so you can exercise it directly in
-Node (18+). For example, confirm the guards still reject private hosts:
+Node (18+; Web Crypto needs 20+). For example, confirm the SSRF guard still
+rejects private hosts:
 
 ```bash
 node --input-type=module -e "
@@ -218,8 +250,22 @@ console.log('private host →', r.status)   // expect 403
 "
 ```
 
-PRs that change `shared/proxy.js` should include a note on how you verified the
-SSRF / allow-list behavior still holds.
+…and that seg-URL signing round-trips (a tampered URL must not verify):
+
+```bash
+node --input-type=module -e "
+import { signUrl, verifyUrl } from './shared/proxy.js'
+const s = 'test-secret', abs = 'http://cdn.example.com/seg1.ts'
+const sig = await signUrl(s, abs)
+console.log('good →', await verifyUrl(s, abs, sig))                 // true
+console.log('tampered →', await verifyUrl(s, abs + '?x', sig))       // false
+"
+```
+
+`PROXY_SECRET` is **required** for media: HLS manifests are signed and
+`/stream/seg` verifies before fetching (fail-closed). PRs that change
+`shared/proxy.js` should include a note on how you verified the SSRF, signing,
+and `/stream/play` path guards still hold.
 
 ## Notes / limitations
 

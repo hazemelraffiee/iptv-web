@@ -1,0 +1,8 @@
+# Secrets for `wrangler pages dev` (prod-shape local run). Wrangler reads
+# `.dev.vars`, NOT `.env`, so copy this file:  cp .dev.vars.example .dev.vars
+#
+# PROXY_SECRET is REQUIRED for HLS media: the proxy HMAC-signs each rewritten
+# segment URL with it and /stream/seg refuses anything it didn't sign. Without
+# it, live HLS fails closed (movies/series .mp4 and the .ts fallback still play).
+# Generate a real one with:  openssl rand -hex 32
+PROXY_SECRET=dev-insecure-change-me

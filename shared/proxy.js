@@ -48,6 +48,70 @@ export function b64urlDecode(b64) {
   return new TextDecoder('utf-8').decode(bytes)
 }
 
+// Raw-byte ⇄ base64url (for the HMAC signature, which is bytes not UTF-8 text).
+function bytesToB64url(bytes) {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function b64urlToBytes(b64) {
+  const pad = b64.length % 4 ? 4 - (b64.length % 4) : 0
+  const norm = b64.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(pad)
+  const bin = atob(norm) // throws on malformed base64 — callers catch
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0))
+}
+
+// ---------------------------------------------------------------------------
+// HMAC-SHA256 URL signing (Web Crypto — present in Node 22 dev + Workers prod).
+//
+// The proxy only fetches seg URLs IT minted itself: on manifest rewrite each
+// wrapped absolute URL is signed with PROXY_SECRET, and /stream/seg refuses any
+// `u` whose signature doesn't verify. This closes the open-proxy hole where
+// anyone could pass an arbitrary URL through /stream/seg.
+
+// One imported CryptoKey per distinct secret per isolate (importKey is async).
+const _hmacKeys = new Map() // secret string → Promise<CryptoKey>
+function hmacKey(secret) {
+  let key = _hmacKeys.get(secret)
+  if (!key) {
+    key = crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign', 'verify'],
+    )
+    _hmacKeys.set(secret, key)
+  }
+  return key
+}
+
+// Sign the decoded absolute URL string → base64url(HMAC).
+export async function signUrl(secret, absUrl) {
+  const key = await hmacKey(secret)
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(absUrl))
+  return bytesToB64url(new Uint8Array(mac))
+}
+
+// Constant-time verify (crypto.subtle.verify). False (never throws) on a
+// malformed signature so a bad `s` is treated as "not signed".
+export async function verifyUrl(secret, absUrl, sigB64) {
+  if (!sigB64) return false
+  let sig
+  try {
+    sig = b64urlToBytes(sigB64)
+  } catch {
+    return false
+  }
+  const key = await hmacKey(secret)
+  try {
+    return await crypto.subtle.verify('HMAC', key, sig, new TextEncoder().encode(absUrl))
+  } catch {
+    return false
+  }
+}
+
 // Decode `__base` and normalise it (strip trailing slashes). Returns null if
 // absent or not a valid absolute http(s) URL.
 export function decodeBase(b64) {
@@ -142,30 +206,44 @@ function assertAllowed(targetUrl, env, { enforceAllowHosts = true } = {}) {
 
 // ---------------------------------------------------------------------------
 // Manifest rewriting — point every resource at our same-origin /stream/seg so
-// segments + nested playlists are fetched over HTTPS through this proxy.
-function rewriteManifest(text, finalUrl) {
-  const wrap = (raw) => {
+// segments + nested playlists are fetched over HTTPS through this proxy. Each
+// wrapped URL is HMAC-signed so /stream/seg only re-fetches URLs we minted.
+//
+// `sign(abs)` is async (Web Crypto), so the whole rewrite is async: lines and
+// URI="…" attrs are wrapped via Promise.all (String.replace can't await).
+
+// Await-capable replacement of every URI="…" attr on one manifest line.
+async function replaceUriAsync(line, wrap) {
+  const matches = [...line.matchAll(/URI="([^"]*)"/g)]
+  if (!matches.length) return line
+  const wrapped = await Promise.all(matches.map((m) => wrap(m[1])))
+  let i = 0
+  return line.replace(/URI="([^"]*)"/g, () => `URI="${wrapped[i++]}"`)
+}
+
+async function rewriteManifest(text, finalUrl, sign) {
+  const wrap = async (raw) => {
     const t = raw.trim()
     if (!t) return raw
     try {
       const abs = new URL(t, finalUrl).href
-      return '/stream/seg?u=' + b64urlEncode(abs)
+      return await sign(abs)
     } catch {
       return raw
     }
   }
-  return text
-    .split('\n')
-    .map((line) => {
+  const out = await Promise.all(
+    text.split('\n').map(async (line) => {
       const t = line.trim()
       if (!t) return line
       if (t.startsWith('#')) {
         // Rewrite URI="…" attrs (EXT-X-KEY, EXT-X-MEDIA, EXT-X-MAP, …).
-        return line.replace(/URI="([^"]*)"/g, (_m, u) => `URI="${wrap(u)}"`)
+        return await replaceUriAsync(line, wrap)
       }
-      return wrap(t) // a segment or nested-playlist line
-    })
-    .join('\n')
+      return await wrap(t) // a segment or nested-playlist line
+    }),
+  )
+  return out.join('\n')
 }
 
 // ---------------------------------------------------------------------------
@@ -196,8 +274,14 @@ async function serve(upstreamUrl, { range, env } = {}) {
   const isManifest = /mpegurl|m3u8/i.test(ct) || /\.m3u8(\?|$)/.test(finalUrl)
 
   if (isManifest) {
+    // Fail closed: without a secret we can't sign seg URLs, so refuse rather
+    // than emit unsigned media links that /stream/seg would reject anyway.
+    const secret = env && env.PROXY_SECRET
+    if (!secret) throw new ProxyError(500, 'PROXY_SECRET not configured')
+    const sign = async (abs) =>
+      '/stream/seg?u=' + b64urlEncode(abs) + '&s=' + (await signUrl(secret, abs))
     const text = await upstream.text()
-    return new Response(rewriteManifest(text, finalUrl), {
+    return new Response(await rewriteManifest(text, finalUrl, sign), {
       status: 200,
       headers: {
         'Content-Type': 'application/vnd.apple.mpegurl',
@@ -258,7 +342,14 @@ export async function handleStream(request, env = {}) {
       upstream = buildPlayUrl(url.searchParams)
       assertAllowed(upstream, env)
     } else if (sub === 'seg') {
+      // Only fetch seg URLs we minted: verify the HMAC signature we attached on
+      // manifest rewrite. Fail closed — no secret means seg serves nothing.
+      const secret = env && env.PROXY_SECRET
+      if (!secret) throw new ProxyError(403, 'signing not configured')
       upstream = buildSegUrl(url.searchParams)
+      const sig = url.searchParams.get('s')
+      if (!(await verifyUrl(secret, upstream, sig)))
+        throw new ProxyError(403, 'bad signature')
       // Segments come from CDN hosts the manifest already vouched for; only the
       // SSRF block applies (ALLOWED_HOSTS would reject legitimate CDN hosts).
       assertAllowed(upstream, env, { enforceAllowHosts: false })
@@ -271,7 +362,19 @@ export async function handleStream(request, env = {}) {
   }
 }
 
+// A single safe path segment: no slashes/dots-traversal, just id-ish chars.
+function isSafeSeg(v) {
+  return /^[A-Za-z0-9._-]+$/.test(v) && v !== '.' && v !== '..'
+}
+
+// Reject anything that could break out of the `${base}/{type}/{u}/{p}/{id}`
+// shape: path separators, whitespace, or control chars.
+function noPathInjection(v) {
+  return !/[/\\\s\x00-\x1f]/.test(v)
+}
+
 // /stream/play?type=&id=&ext=&u=&p=&__base= → `${base}/${type}/${u}/${p}/${id}.${ext}`
+// `type` is enum-checked; `id`/`ext`/`u`/`p` are validated so the path stays rigid.
 export function buildPlayUrl(params) {
   const type = params.get('type')
   if (!STREAM_TYPES.has(type)) throw new ProxyError(400, 'bad stream type')
@@ -281,6 +384,10 @@ export function buildPlayUrl(params) {
   const ext = params.get('ext') || (type === 'live' ? 'm3u8' : 'mp4')
   const base = decodeBase(params.get('__base'))
   if (!id || !u || !p || !base) throw new ProxyError(400, 'missing play params')
+  if (!isSafeSeg(id)) throw new ProxyError(400, 'bad id')
+  if (!/^[A-Za-z0-9]{1,5}$/.test(ext)) throw new ProxyError(400, 'bad ext')
+  if (!noPathInjection(u) || !noPathInjection(p))
+    throw new ProxyError(400, 'bad credentials')
   return `${base}/${type}/${u}/${p}/${id}.${ext}`
 }
 

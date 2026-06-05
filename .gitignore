@@ -12,6 +12,7 @@ dist-ssr/
 
 # wrangler / cloudflare
 .wrangler/
+.dev.vars
 
 # logs
 *.log
