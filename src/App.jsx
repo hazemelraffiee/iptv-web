@@ -13,6 +13,7 @@ import {
 import { useDebounce } from './hooks/useDebounce.js'
 import Thumb from './components/Thumb.jsx'
 import Logo from './components/Logo.jsx'
+import DownloadButton from './components/DownloadButton.jsx'
 import Player from './Player.jsx'
 import SeriesModal from './SeriesModal.jsx'
 import Login from './Login.jsx'
@@ -42,6 +43,17 @@ export default function App() {
     if (path === '/login' && creds) replace('/app')
     else if (path !== '/' && path !== '/login' && !creds) replace('/login')
   }, [path, creds])
+
+  // PWA launch marker: the manifest's start_url is static (/?app=1), so route
+  // the install based on auth state — authed users land in the player, everyone
+  // else stays on the landing page with a clean / URL. Runs once on launch.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search)
+    if (!p.has('app')) return
+    if (creds) replace('/app')
+    else window.history.replaceState(null, '', '/') // strip marker, stay on landing
+  }, []) // run once on launch
+
 
   function logout() {
     clearCreds()
@@ -329,6 +341,12 @@ function Card({ item, kind, isFav, onToggleFav, onOpen, onPrefetch }) {
   const icon = item.stream_icon || item.cover || item.cover_big
   const portrait = kind === 'movies' || kind === 'series'
 
+  // Movies are a single progressive file → offer a direct download. Series are
+  // a folder of episodes, so their download lives per-episode in SeriesModal.
+  const ext = item.container_extension || 'mp4'
+  const downloadUrl =
+    kind === 'movies' ? api.vodStreamUrl(item.stream_id, ext) : null
+
   return (
     <button
       className="card"
@@ -336,6 +354,15 @@ function Card({ item, kind, isFav, onToggleFav, onOpen, onPrefetch }) {
       onMouseEnter={onPrefetch}
       aria-label={name}
     >
+      {downloadUrl && (
+        <DownloadButton
+          className="card-dl"
+          href={downloadUrl}
+          name={name}
+          ext={ext}
+          label={`Download ${name}`}
+        />
+      )}
       <span
         className={isFav ? 'star on' : 'star'}
         role="button"

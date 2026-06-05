@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as api from './api.js'
 import { useSeriesInfo } from './queries.js'
 import Modal from './components/Modal.jsx'
+import DownloadButton from './components/DownloadButton.jsx'
 
 // Season/episode picker. Loads series info via TanStack Query (cached), lets the
 // user pick a season, lists its episodes, and plays the chosen one.
@@ -73,20 +74,33 @@ export default function SeriesModal({ series, onClose, onPlay }) {
           </div>
 
           <ul className="episodes">
-            {episodes.map((ep) => (
-              <li key={ep.id}>
-                <button className="episode" onClick={() => play(ep)}>
-                  <span className="ep-num">{ep.episode_num}</span>
-                  <span className="ep-title" dir="auto">
-                    {ep.title || `Episode ${ep.episode_num}`}
-                  </span>
-                  {ep.info?.duration && (
-                    <span className="ep-dur">{ep.info.duration}</span>
-                  )}
-                  <span className="ep-play">▶</span>
-                </button>
-              </li>
-            ))}
+            {episodes.map((ep) => {
+              const epExt = ep.container_extension || 'mp4'
+              const epName = `${name} S${String(season).padStart(2, '0')}E${String(
+                ep.episode_num,
+              ).padStart(2, '0')}`
+              return (
+                <li key={ep.id} className="episode-row">
+                  <button className="episode" onClick={() => play(ep)}>
+                    <span className="ep-num">{ep.episode_num}</span>
+                    <span className="ep-title" dir="auto">
+                      {ep.title || `Episode ${ep.episode_num}`}
+                    </span>
+                    {ep.info?.duration && (
+                      <span className="ep-dur">{ep.info.duration}</span>
+                    )}
+                    <span className="ep-play">▶</span>
+                  </button>
+                  <DownloadButton
+                    className="ep-dl"
+                    href={api.seriesEpisodeUrl(ep.id, epExt)}
+                    name={epName}
+                    ext={epExt}
+                    label={`Download ${epName}`}
+                  />
+                </li>
+              )
+            })}
           </ul>
         </div>
       )}

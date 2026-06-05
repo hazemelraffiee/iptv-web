@@ -17,6 +17,9 @@ A public, indexable **landing page** lives at `/` (prerendered to static HTML at
 build time); **Log in** routes to `/login` (the credentials form) and then to the
 player at `/app`. The `/login` and `/app` routes are marked `noindex`.
 
+**Live:** [iptvibe.elraffiee.com](https://iptvibe.elraffiee.com) (the previous
+`iptv.elraffiee.com` 301-redirects there, path and query preserved).
+
 > **Bring your own provider.** This project ships no credentials and no provider
 > URLs — you connect to whatever Xtream-compatible panel you already subscribe
 > to. It's a player, not a service.
@@ -50,6 +53,10 @@ player at `/app`. The `/login` and `/app` routes are marked `noindex`.
   account's cached catalog.
 - **RTL-aware UI** for Arabic titles, responsive layout, loading skeletons, and
   keyboard-accessible cards with focus-trapped modals.
+- **Installable PWA**: "Add to Home Screen" to launch full-screen like a native
+  app. A zero-dependency service worker caches only the static shell (never your
+  credentials or media), and an install opens straight into the player when
+  you're logged in. See [Installable (PWA)](#installable-pwa).
 
 ## How it works
 
@@ -114,6 +121,10 @@ vite.config.js           # dev adapter: Node middleware → shared core
 public/robots.txt        # allows /; disallows /login & /app
 public/sitemap.xml       # lists / (the landing)
 public/_redirects        # SPA fallback (/* → /index.html 200) for /login, /app
+public/manifest.webmanifest  # PWA manifest (name, icons, start_url, standalone)
+public/sw.js             # zero-dep service worker — caches static shell only
+public/_headers          # no-cache on sw.js + manifest so deploys land promptly
+public/icon-*.png apple-touch-icon.png   # PWA / home-screen icons (from favicon.svg)
 src/
   creds.js               # localStorage creds + per-account cache buster
   api.js                 # Xtream client; appends creds + __base to every request
@@ -141,6 +152,32 @@ src/
   They're set to the production domain `https://iptvibe.elraffiee.com`; forks
   should swap in their own. (Optional: drop a `public/og.png` social-share image;
   `index.html` already references `/og.png`.)
+
+### Installable (PWA)
+
+IPTVibe ships as an installable **Progressive Web App** — "Add to Home Screen"
+on mobile or the install icon in a desktop browser launches it full-screen in a
+standalone window. It's done with **no extra dependencies** (no Workbox /
+`vite-plugin-pwa`): a hand-written `public/sw.js` and a `public/manifest.webmanifest`.
+
+- **The service worker caches only the static app shell** (`/index.html`,
+  hashed `/assets/*`, icons, CSS/JS). It **never touches `/api/*` or `/stream/*`** —
+  those carry per-user credentials and live, HMAC-signed media, so they always
+  stream straight from the network. Nothing private is ever cached, and range
+  requests / seeking are preserved. Offline, you get the shell (content needs the
+  network). It's registered **in production only** (`src/main.jsx`) so it never
+  interferes with Vite dev/HMR.
+- **Launch routing.** The manifest's `start_url` is the static marker `/?app=1`;
+  a one-shot effect in `src/App.jsx` reads it and routes the install based on
+  auth — **logged-in → the player (`/app`)**, otherwise the landing page (the
+  marker is stripped, leaving a clean `/`).
+- **Icons** are generated from `public/favicon.svg`: `icon-192/512.png` (purpose
+  `any`, transparent corners), a full-bleed `icon-maskable-512.png` (play inside
+  the mask safe zone), and an opaque `apple-touch-icon.png` for iOS.
+- **Bumping the SW.** After changing cached behavior, bump `VERSION` in
+  `public/sw.js` to evict old caches on next visit; `public/_headers` serves
+  `sw.js` + the manifest with `Cache-Control: no-cache` so clients revalidate
+  them promptly after a deploy.
 
 ## Setup (dev)
 
@@ -172,6 +209,14 @@ and output dir.
 **`PROXY_SECRET` is required** (see [Security](#security)): the proxy signs every
 rewritten HLS segment URL with it. Set it once as a Pages secret; without it,
 live HLS fails closed (movies/series still play).
+
+### Custom domain
+
+The production deploy is on the custom domain **`iptvibe.elraffiee.com`** (Pages
+→ project → *Custom domains*). The old `iptv.elraffiee.com` is kept and a
+zone-level **Redirect Rule** (`iptv.elraffiee.com/*` → `iptvibe.elraffiee.com/$1`,
+301, query preserved) forwards it to the new domain. Update the absolute URLs in
+`index.html` / `public/robots.txt` / `public/sitemap.xml` to match your domain.
 
 ### Prod-shape local testing
 

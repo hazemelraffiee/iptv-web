@@ -35,3 +35,11 @@ if (window.location.pathname === '/' && root.firstChild) {
 } else {
   createRoot(root).render(tree)
 }
+
+// Register the PWA service worker — production only, so it never interferes
+// with Vite's dev server / HMR. It caches just the static shell (see public/sw.js).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}

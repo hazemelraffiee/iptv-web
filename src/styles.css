@@ -385,6 +385,44 @@ body {
   }
 }
 
+/* Download control — shared base (movie cards + episode rows). */
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  text-decoration: none;
+  transition: opacity 0.12s, color 0.12s, background-color 0.12s;
+}
+/* Movie-card download — mirrors the favorite star, pinned top-left. */
+.card-dl {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  opacity: 0;
+}
+.card:hover .card-dl,
+.card:focus-within .card-dl {
+  opacity: 1;
+}
+.card-dl:hover {
+  background: rgba(0, 0, 0, 0.8);
+  color: var(--accent-hover);
+}
+@media (hover: none) {
+  .card-dl {
+    opacity: 0.5;
+    width: 36px;
+    height: 36px;
+  }
+}
+
 /* Skeletons */
 .skeleton {
   background: linear-gradient(
@@ -610,15 +648,20 @@ body {
   margin: 0;
   padding: 0;
 }
+.episode-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border);
+}
 .episode {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   text-align: left;
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--border);
   color: var(--text);
   padding: 10px 6px;
   cursor: pointer;
@@ -626,6 +669,15 @@ body {
 }
 .episode:hover {
   background: var(--panel-2);
+}
+/* Per-episode download — sits to the right of the play row. */
+.ep-dl {
+  width: 46px;
+  flex-shrink: 0;
+}
+.ep-dl:hover {
+  background: var(--panel-2);
+  color: var(--accent-hover);
 }
 .ep-num {
   width: 26px;

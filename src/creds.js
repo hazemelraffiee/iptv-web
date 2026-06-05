@@ -6,6 +6,9 @@ import { useSyncExternalStore } from 'react'
 import { b64urlEncode } from '../shared/proxy.js'
 
 const KEY = 'iptv:creds'
+// The provider URL is remembered across logout (username/password are not) so
+// the login form can prefill it — see getLastUrl / setCreds / clearCreds.
+const LAST_URL_KEY = 'iptv:lastUrl'
 const listeners = new Set()
 
 // useSyncExternalStore needs getSnapshot to return a STABLE reference while
@@ -62,20 +65,34 @@ export function getCreds() {
 }
 
 export function setCreds(creds) {
+  const url = creds.url.trim().replace(/\/+$/, '')
   localStorage.setItem(
     KEY,
-    JSON.stringify({
-      url: creds.url.trim().replace(/\/+$/, ''),
-      username: creds.username,
-      password: creds.password,
-    }),
+    JSON.stringify({ url, username: creds.username, password: creds.password }),
   )
+  // Remember the URL for next time; harmless and far less sensitive than creds.
+  try {
+    localStorage.setItem(LAST_URL_KEY, url)
+  } catch {
+    /* ignore */
+  }
   emit()
 }
 
 export function clearCreds() {
+  // Logout: forget username/password (and the active session). Intentionally
+  // keep iptv:lastUrl so the next login can prefill the provider URL.
   localStorage.removeItem(KEY)
   emit()
+}
+
+// Last provider URL used, or '' — used to prefill the login form after logout.
+export function getLastUrl() {
+  try {
+    return localStorage.getItem(LAST_URL_KEY) || ''
+  } catch {
+    return ''
+  }
 }
 
 // Reactive hook: re-renders on login/logout (and cross-tab changes).

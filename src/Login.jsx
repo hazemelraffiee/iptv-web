@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as api from './api.js'
-import { setCreds } from './creds.js'
+import { setCreds, getLastUrl } from './creds.js'
 import { navigate } from './router.js'
 import Logo from './components/Logo.jsx'
 
@@ -8,7 +8,10 @@ import Logo from './components/Logo.jsx'
 // hitting the account endpoint THROUGH the proxy before storing anything. Only
 // on a confirmed-active account do we persist creds to localStorage.
 export default function Login() {
-  const [url, setUrl] = useState('')
+  // Prefill the provider URL remembered from a previous session (logout keeps
+  // the URL but forgets username/password). Empty string on first ever visit.
+  const remembered = getLastUrl()
+  const [url, setUrl] = useState(remembered)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -103,7 +106,7 @@ export default function Login() {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             disabled={busy}
-            autoFocus
+            autoFocus={!remembered}
           />
         </label>
 
@@ -116,6 +119,7 @@ export default function Login() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             disabled={busy}
+            autoFocus={!!remembered}
           />
         </label>
 
