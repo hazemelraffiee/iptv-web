@@ -1,4 +1,4 @@
-# IPTV Web
+# IPTVibe
 
 [![React](https://img.shields.io/badge/React-18-149ECA?logo=react&logoColor=white)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
@@ -7,11 +7,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
-A small React + Vite app to browse and play **any** Xtream Codes IPTV
-subscription (Live TV / Movies / Series) in the browser. It's **generic and
+**IPTVibe** is a small React + Vite app to browse and play **any** Xtream Codes
+IPTV subscription (Live TV / Movies / Series) in the browser. It's **generic and
 multi-user**: each visitor enters their own provider URL + username/password on
 a login screen; credentials live only in **that browser's `localStorage`** and
 are never stored server-side. Deployable to **Cloudflare Pages**.
+
+A public, indexable **landing page** lives at `/` (prerendered to static HTML at
+build time); **Log in** routes to `/login` (the credentials form) and then to the
+player at `/app`. The `/login` and `/app` routes are marked `noindex`.
 
 > **Bring your own provider.** This project ships no credentials and no provider
 > URLs — you connect to whatever Xtream-compatible panel you already subscribe
@@ -107,16 +111,36 @@ functions/
   stream/[[path]].js     # CF Pages Function → /stream/* → shared core
 public/_routes.json      # routes /api/* & /stream/* to Functions; rest is static
 vite.config.js           # dev adapter: Node middleware → shared core
+public/robots.txt        # allows /; disallows /login & /app
+public/sitemap.xml       # lists / (the landing)
+public/_redirects        # SPA fallback (/* → /index.html 200) for /login, /app
 src/
   creds.js               # localStorage creds + per-account cache buster
   api.js                 # Xtream client; appends creds + __base to every request
+  router.js              # tiny history router (/, /login, /app) — no react-router
+  Landing.jsx            # public, prerendered marketing page at /
+  prerender.jsx          # build-time entry: renders <Landing> to static HTML
   Login.jsx              # credential entry; validates before storing
-  App.jsx                # creds gate, tabs, browser grid, logout
+  App.jsx                # route gate, tabs, browser grid, logout
   Player.jsx             # HLS → MPEG-TS fallback, EPG panel
   SeriesModal.jsx        # season/episode picker
   queries.js queryKeys.js queryClient.js   # TanStack Query wiring
-  favorites.js hooks/ components/ styles.css
+  favorites.js hooks/ (useHead, useDebounce) components/ (Logo, …) styles.css
 ```
+
+### Routing, landing & SEO
+
+- `/` → **landing** (public, indexable). It is **prerendered at build time** by
+  `vite-prerender-plugin` (config in `vite.config.js`, entry `src/prerender.jsx`)
+  so crawlers/social scrapers get full HTML with no JS. `src/main.jsx` *hydrates*
+  at `/` and *client-renders* every other route.
+- `/login` → credentials form; `/app` → the player (both gated on creds and
+  marked `noindex` via `src/hooks/useHead.js` + `public/robots.txt`).
+- **Domain.** The absolute URLs for canonical/Open Graph/JSON-LD live in
+  `index.html`, and the site URL in `public/robots.txt` + `public/sitemap.xml`.
+  They're set to the production domain `https://iptvibe.elraffiee.com`; forks
+  should swap in their own. (Optional: drop a `public/og.png` social-share image;
+  `index.html` already references `/og.png`.)
 
 ## Setup (dev)
 

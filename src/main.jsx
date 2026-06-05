@@ -1,5 +1,5 @@
 import React from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { queryClient, persister } from './queryClient.js'
@@ -7,7 +7,7 @@ import { credsBuster } from './creds.js'
 import App from './App.jsx'
 import './styles.css'
 
-createRoot(document.getElementById('root')).render(
+const tree = (
   <React.StrictMode>
     <PersistQueryClientProvider
       client={queryClient}
@@ -22,5 +22,16 @@ createRoot(document.getElementById('root')).render(
       <App />
       <ReactQueryDevtools initialIsOpen={false} />
     </PersistQueryClientProvider>
-  </React.StrictMode>,
+  </React.StrictMode>
 )
+
+// `/` is prerendered (the landing is baked into #root), so hydrate to reuse
+// that markup. Every other route was served the same shell as an SPA fallback
+// with no matching tree — discard the markup and render fresh to avoid a
+// hydration mismatch.
+const root = document.getElementById('root')
+if (window.location.pathname === '/' && root.firstChild) {
+  hydrateRoot(root, tree)
+} else {
+  createRoot(root).render(tree)
+}

@@ -1,0 +1,7 @@
+# IPTVibe — the public landing (/) is indexable; the player routes are private.
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /app
+
+Sitemap: https://iptvibe.elraffiee.com/sitemap.xml

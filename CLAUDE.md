@@ -5,10 +5,25 @@ file is the short list of things that are easy to get wrong.
 
 ## What this is
 
-A generic, multi-user React + Vite IPTV player for **any** Xtream Codes panel,
-deployed to Cloudflare Pages. It ships **no credentials and no provider URLs** —
-each user enters their own on the Login screen; those live only in that browser's
-`localStorage` and travel per-request to the proxy. It's a player, not a service.
+**IPTVibe** — a generic, multi-user React + Vite IPTV player for **any** Xtream
+Codes panel, deployed to Cloudflare Pages. It ships **no credentials and no
+provider URLs** — each user enters their own on the Login screen; those live only
+in that browser's `localStorage` and travel per-request to the proxy. It's a
+player, not a service.
+
+A public, indexable **landing page** is served at `/` and is **prerendered to
+static HTML at build time** (`vite-prerender-plugin`, entry `src/prerender.jsx`,
+rendering only `src/Landing.jsx`). A tiny history router (`src/router.js`, no
+react-router) drives three routes: `/` (landing), `/login` (creds form), `/app`
+(the gated player). `src/main.jsx` **hydrates** at `/` and **client-renders**
+elsewhere — keep `App` returning *exactly* `<Landing/>` at `/` so the markup
+matches and hydration stays clean. `/login` + `/app` are `noindex`
+(`src/hooks/useHead.js` + `public/robots.txt`). Absolute SEO URLs are set to the
+production domain `https://iptvibe.elraffiee.com` in `index.html`,
+`public/robots.txt`, `public/sitemap.xml` (forks swap in their own).
+
+`localStorage` keys keep their `iptv:` / `iptv-query-cache` names (renaming the
+brand must **not** log existing users out or bust their cache).
 
 ## The proxy core (`shared/proxy.js`) — read before touching
 

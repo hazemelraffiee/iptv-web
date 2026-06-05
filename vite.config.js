@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { vitePrerenderPlugin } from 'vite-prerender-plugin'
 import { Readable } from 'node:stream'
 import { handleApi, handleStream } from './shared/proxy.js'
 
@@ -53,7 +54,30 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
-    plugins: [react(), iptvProxy(env)],
+    plugins: [
+      react(),
+      iptvProxy(env),
+      // Bakes the landing (src/prerender.jsx) into #root of dist/index.html at
+      // build time so `/` is fully indexable without JS. Build-only; the dev
+      // server and the proxy middleware above are unaffected.
+      vitePrerenderPlugin({
+        renderTarget: '#root',
+        prerenderScript: '/src/prerender.jsx',
+      }),
+      // The prerender entry is build-only; Vite otherwise injects a
+      // <link modulepreload> for it into index.html, making every client
+      // needlessly fetch the ~27 kB (gzip) prerender bundle. Strip it.
+      {
+        name: 'strip-prerender-preload',
+        enforce: 'post',
+        transformIndexHtml(html) {
+          return html.replace(
+            /\s*<link[^>]*rel="modulepreload"[^>]*prerender-[^>]*>/g,
+            '',
+          )
+        },
+      },
+    ],
     server: {
       host: true,
       port: 5173,

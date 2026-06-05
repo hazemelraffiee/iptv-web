@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import * as api from './api.js'
 import { setCreds } from './creds.js'
+import { navigate } from './router.js'
+import Logo from './components/Logo.jsx'
 
 // Credentials entry screen. Validates the provider URL + username/password by
 // hitting the account endpoint THROUGH the proxy before storing anything. Only
@@ -50,7 +52,8 @@ export default function Login() {
         setError(`This account is "${info.status}", not Active.`)
         return
       }
-      setCreds(candidate) // success → app gate (App.jsx) swaps to the catalog
+      setCreds(candidate) // success → persist creds…
+      navigate('/app') // …and route into the catalog
     } catch (err) {
       // fetch() rejects (TypeError) on network / mixed-content / CORS failures.
       // A non-2xx upstream (some panels 404/401 on bad creds) surfaces as
@@ -75,7 +78,16 @@ export default function Login() {
   return (
     <div className="login">
       <form className="login-card" onSubmit={onSubmit}>
-        <h1 className="login-title">IPTV</h1>
+        <a
+          href="/"
+          className="login-brand"
+          onClick={(e) => {
+            e.preventDefault()
+            navigate('/')
+          }}
+        >
+          <Logo className="lg" />
+        </a>
         <p className="login-sub muted">
           Enter your Xtream Codes provider details. They’re stored only in this
           browser.

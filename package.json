@@ -1,5 +1,5 @@
 {
-  "name": "iptv-web",
+  "name": "iptvibe-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -22,6 +22,7 @@
     "@tanstack/react-query-devtools": "^5.101.0",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^5.4.11",
+    "vite-prerender-plugin": "^0.5.13",
     "wrangler": "^3.90.0"
   }
 }

@@ -1,17 +1,36 @@
 :root {
-  --bg: #0f1115;
-  --panel: #171a21;
-  --panel-2: #1f242d;
-  --border: #2a2f3a;
-  --text: #e6e9ef;
-  --muted: #8b93a3;
-  --accent: #4f8cff;
-  --accent-hover: #6ea0ff;
-  --accent-dim: rgba(79, 140, 255, 0.12);
-  --ok: #2ecc71;
-  --err: #ff5d5d;
+  --bg: #0b0d12;
+  /* Translucent panel for the glassy surfaces; -solid for opaque needs. */
+  --panel: rgba(22, 26, 35, 0.72);
+  --panel-solid: #141823;
+  --panel-2: #1f2530;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #eef1f7;
+  --muted: #97a0b3;
+
+  /* Brand: vivid blue → violet. */
+  --accent: #6f8cff;
+  --accent-hover: #8aa2ff;
+  --accent-dim: rgba(111, 140, 255, 0.14);
+  --violet: #a855f7;
+  --brand: linear-gradient(135deg, #4f8cff 0%, #a855f7 100%);
+  --brand-soft: linear-gradient(
+    135deg,
+    rgba(79, 140, 255, 0.18),
+    rgba(168, 85, 247, 0.18)
+  );
+
+  /* Glows + glass. */
+  --glow: 0 0 0 1px rgba(111, 140, 255, 0.35), 0 10px 34px rgba(79, 140, 255, 0.28);
+  --glow-soft: 0 8px 30px rgba(0, 0, 0, 0.45);
+  --glass-blur: saturate(140%) blur(14px);
+
+  --ok: #34d399;
+  --err: #ff6b6b;
 
   --sidebar-width: 248px;
+  --radius: 12px;
 
   --fs-sm: 12px;
   --fs-base: 14px;
@@ -27,10 +46,24 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  /* Fixed cinematic glow wash behind the whole app + landing. */
+  background:
+    radial-gradient(
+      1200px 620px at 12% -12%,
+      rgba(79, 140, 255, 0.18),
+      transparent 60%
+    ),
+    radial-gradient(
+      1000px 600px at 100% 0%,
+      rgba(168, 85, 247, 0.16),
+      transparent 55%
+    ),
+    var(--bg);
+  background-attachment: fixed;
   color: var(--text);
-  font: var(--fs-base) / 1.4 system-ui, -apple-system, Segoe UI, Roboto,
+  font: var(--fs-base) / 1.5 system-ui, -apple-system, Segoe UI, Roboto,
     'Noto Naskh Arabic', 'Noto Sans Arabic', sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Keyboard focus ring — only for keyboard nav, not mouse clicks. */
@@ -68,12 +101,9 @@ body {
   gap: 16px;
   padding: 12px 20px;
   background: var(--panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-bottom: 1px solid var(--border);
-}
-.header h1 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: var(--fw-bold);
 }
 .account {
   margin-left: auto;
@@ -109,6 +139,8 @@ body {
   gap: 4px;
   padding: 8px 20px 0;
   background: var(--panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-bottom: 1px solid var(--border);
 }
 .tab {
@@ -125,7 +157,9 @@ body {
 }
 .tab.active {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-image: var(--brand) 1;
+  border-bottom-width: 2px;
+  border-bottom-style: solid;
 }
 
 /* Browser layout */
@@ -140,6 +174,8 @@ body {
   flex-shrink: 0;
   overflow-y: auto;
   background: var(--panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-right: 1px solid var(--border);
   padding: 8px;
 }
@@ -180,8 +216,9 @@ body {
   color: var(--text);
 }
 .cat.active {
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
+  box-shadow: var(--glow);
 }
 .cat.fav {
   position: sticky;
@@ -192,8 +229,9 @@ body {
   font-weight: var(--fw-medium);
 }
 .cat.fav.active {
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
+  box-shadow: var(--glow);
 }
 
 .content {
@@ -269,10 +307,10 @@ body {
     box-shadow 0.12s;
 }
 .card:hover {
-  border-color: var(--accent);
+  border-color: transparent;
   background: var(--accent-dim);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  transform: translateY(-3px);
+  box-shadow: var(--glow);
 }
 .thumb {
   width: 100%;
@@ -390,7 +428,9 @@ body {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(5, 7, 12, 0.7);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -403,8 +443,11 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--glow-soft);
   overflow: hidden;
 }
 .player-head {
@@ -509,8 +552,11 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--glow-soft);
   overflow: hidden;
 }
 .series-body {
@@ -554,9 +600,10 @@ body {
   color: var(--text);
 }
 .season.active {
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
-  border-color: var(--accent);
+  border-color: transparent;
+  box-shadow: var(--glow);
 }
 .episodes {
   list-style: none;
@@ -686,20 +733,21 @@ body {
 }
 .login-card {
   width: 100%;
-  max-width: 380px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 28px 24px;
+  max-width: 400px;
+  background: var(--glass-bg, rgba(20, 24, 33, 0.62));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 32px 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  box-shadow: var(--glow-soft);
 }
-.login-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: var(--fw-bold);
-  text-align: center;
+.login-brand {
+  align-self: center;
+  margin-bottom: 4px;
 }
 .login-sub {
   margin: 0 0 4px;
@@ -735,17 +783,20 @@ body {
 }
 .login-submit {
   margin-top: 4px;
-  background: var(--accent);
+  background: var(--brand);
   color: #fff;
   border: none;
-  border-radius: 8px;
-  padding: 11px 16px;
+  border-radius: 10px;
+  padding: 12px 16px;
   font-size: var(--fs-base);
-  font-weight: var(--fw-medium);
+  font-weight: var(--fw-bold);
   cursor: pointer;
+  box-shadow: var(--glow);
+  transition: transform 0.12s, filter 0.12s;
 }
 .login-submit:hover:not(:disabled) {
-  background: var(--accent-hover);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
 }
 .login-submit:disabled {
   opacity: 0.6;
@@ -768,4 +819,377 @@ body {
 .logout-btn:hover {
   border-color: var(--accent);
   color: var(--accent-hover);
+}
+
+/* ---------------------------------------------------------------------------
+   Brand primitives — logo, buttons, gradient text (shared landing + app)
+--------------------------------------------------------------------------- */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1;
+}
+.logo.sm {
+  font-size: 16px;
+}
+.logo.lg {
+  font-size: 34px;
+}
+.logo-mark {
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 14px rgba(111, 140, 255, 0.5));
+}
+.logo-word {
+  white-space: nowrap;
+}
+.logo-word-accent {
+  background: var(--brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.grad-text {
+  background: var(--brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 11px;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: transform 0.12s, filter 0.12s, background-color 0.12s,
+    border-color 0.12s, color 0.12s;
+}
+.btn-primary {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: var(--glow);
+}
+.btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* ---------------------------------------------------------------------------
+   Landing page (public, indexable) — cinematic dark + glow
+--------------------------------------------------------------------------- */
+.lp {
+  position: relative;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px 64px;
+}
+.lp-glow {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 860px;
+  max-width: 130%;
+  height: 560px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(123, 110, 255, 0.3),
+    transparent 65%
+  );
+  filter: blur(30px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lp-nav {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 0;
+}
+.lp-brand {
+  text-decoration: none;
+}
+.lp-nav-links {
+  margin-left: auto;
+  display: flex;
+  gap: 26px;
+}
+.lp-nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.lp-nav-links a:hover {
+  color: var(--text);
+}
+
+.lp-hero {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 52px 0 8px;
+}
+.lp-eyebrow {
+  display: inline-block;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-hover);
+  background: var(--brand-soft);
+  border: 1px solid var(--border-strong);
+  padding: 6px 14px;
+  border-radius: 999px;
+  margin-bottom: 22px;
+}
+.lp-title {
+  font-size: clamp(34px, 6vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: var(--fw-bold);
+  margin: 0 auto 18px;
+  max-width: 14ch;
+}
+.lp-sub {
+  font-size: clamp(15px, 2.2vw, 19px);
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 0 auto 28px;
+  max-width: 620px;
+}
+.lp-cta {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.lp-preview {
+  position: relative;
+  z-index: 1;
+  margin: 56px auto 0;
+  max-width: 880px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glow-soft);
+  overflow: hidden;
+}
+.lp-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.lp-preview-tabs {
+  display: flex;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.lp-preview-tabs .on {
+  position: relative;
+  color: var(--text);
+}
+.lp-preview-tabs .on::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -13px;
+  height: 2px;
+  background: var(--brand);
+}
+.lp-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 18px;
+}
+.lp-preview-card {
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  background: linear-gradient(
+    135deg,
+    var(--panel-2),
+    rgba(111, 140, 255, 0.08)
+  );
+  border: 1px solid var(--border);
+}
+
+.lp-section {
+  position: relative;
+  z-index: 1;
+  padding: 64px 0 8px;
+}
+.lp-h2 {
+  font-size: clamp(24px, 3.5vw, 34px);
+  text-align: center;
+  letter-spacing: -0.02em;
+  font-weight: var(--fw-bold);
+  margin: 0 0 36px;
+}
+.lp-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.lp-feature {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.lp-feature:hover {
+  transform: translateY(-3px);
+  border-color: transparent;
+  box-shadow: var(--glow);
+}
+.lp-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  border: 1px solid var(--border-strong);
+  font-size: 22px;
+  margin-bottom: 14px;
+}
+.lp-feature h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.lp-feature p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.lp-step {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.lp-step-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font-weight: var(--fw-bold);
+  background: var(--brand);
+  color: #fff;
+  box-shadow: var(--glow);
+  margin-bottom: 14px;
+}
+.lp-step h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.lp-step p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.lp-band {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  margin-top: 72px;
+  padding: 48px 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--brand-soft);
+  box-shadow: var(--glow-soft);
+}
+.lp-band .lp-h2 {
+  margin-bottom: 10px;
+}
+.lp-band .lp-sub {
+  margin-bottom: 24px;
+}
+
+.lp-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.lp-fine {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 680px;
+}
+.lp-footer-links {
+  display: flex;
+  gap: 20px;
+}
+.lp-footer-links a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+}
+.lp-footer-links a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .lp-nav-links {
+    display: none;
+  }
+  .lp-preview-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .lp-band {
+    padding: 36px 18px;
+  }
 }

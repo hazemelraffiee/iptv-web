@@ -4,7 +4,51 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>IPTV</title>
+    <meta name="theme-color" content="#0b0d12" />
+
+    <!-- SEO. Production domain is https://iptvibe.elraffiee.com. If you fork and
+         deploy elsewhere, replace it below (canonical, og:url, og:image,
+         twitter:image, JSON-LD url) and in public/robots.txt + public/sitemap.xml. -->
+    <title>IPTVibe — Watch your IPTV anywhere</title>
+    <meta
+      name="description"
+      content="IPTVibe is a fast, private player for any Xtream Codes IPTV provider. Watch Live TV, Movies and Series in a polished web player — no account, no install. Your credentials never leave your browser."
+    />
+    <link rel="canonical" href="https://iptvibe.elraffiee.com/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IPTVibe" />
+    <meta property="og:title" content="IPTVibe — Watch your IPTV anywhere" />
+    <meta
+      property="og:description"
+      content="A fast, private web player for any Xtream Codes provider. Live TV, Movies and Series — your credentials never leave your browser."
+    />
+    <meta property="og:url" content="https://iptvibe.elraffiee.com/" />
+    <meta property="og:image" content="https://iptvibe.elraffiee.com/og.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="IPTVibe — Watch your IPTV anywhere" />
+    <meta
+      name="twitter:description"
+      content="A fast, private web player for any Xtream Codes provider. Live TV, Movies and Series — your credentials never leave your browser."
+    />
+    <meta name="twitter:image" content="https://iptvibe.elraffiee.com/og.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "IPTVibe",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web",
+        "url": "https://iptvibe.elraffiee.com/",
+        "description": "A fast, private web player for any Xtream Codes IPTV provider. Watch Live TV, Movies and Series — your credentials never leave your browser.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

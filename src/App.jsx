@@ -12,11 +12,15 @@ import {
 } from './queries.js'
 import { useDebounce } from './hooks/useDebounce.js'
 import Thumb from './components/Thumb.jsx'
+import Logo from './components/Logo.jsx'
 import Player from './Player.jsx'
 import SeriesModal from './SeriesModal.jsx'
 import Login from './Login.jsx'
+import Landing from './Landing.jsx'
 import { useFavorites, favId } from './favorites.js'
 import { useCreds, clearCreds, QUERY_CACHE_KEY } from './creds.js'
+import { useRoute, navigate, replace } from './router.js'
+import { useHead } from './hooks/useHead.js'
 
 const TABS = [
   { key: 'live', label: '📺 Live TV' },
@@ -26,12 +30,18 @@ const TABS = [
 
 export default function App() {
   const creds = useCreds()
+  const path = useRoute()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState('live')
+  useHead(path)
 
-  // Gate: no credentials → the login screen; the rest of the app never mounts
-  // (and never fires a query) until creds exist.
-  if (!creds) return <Login />
+  // Route guards run as a side effect — never navigate during render. The
+  // public landing (/) is always allowed; /login bounces to /app once creds
+  // exist; any in-app route bounces to /login without creds.
+  useEffect(() => {
+    if (path === '/login' && creds) replace('/app')
+    else if (path !== '/' && path !== '/login' && !creds) replace('/login')
+  }, [path, creds])
 
   function logout() {
     clearCreds()
@@ -41,8 +51,14 @@ export default function App() {
     } catch {
       /* ignore */
     }
+    navigate('/')
   }
 
+  if (path === '/') return <Landing />
+  // While the guard effect redirects, render nothing to avoid a flash of the
+  // wrong screen (login form when already authed, or catalog when not).
+  if (path === '/login') return creds ? null : <Login />
+  if (!creds) return null
   return <Authed tab={tab} setTab={setTab} onLogout={logout} />
 }
 
@@ -75,7 +91,7 @@ function Header({ account, accountErr, onLogout }) {
     : '—'
   return (
     <header className="header">
-      <h1>IPTV</h1>
+      <Logo />
       {accountErr && <span className="badge err">offline</span>}
       {info && (
         <div className="account">

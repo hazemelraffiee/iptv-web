@@ -1,0 +1,5 @@
+# SPA fallback: direct hits / refreshes on /login and /app serve the app shell.
+# Real static files (/, /assets/*, /robots.txt, /sitemap.xml, /favicon.svg) and
+# the /api/* + /stream/* Functions (see _routes.json) are served first and are
+# unaffected by this catch-all.
+/*  /index.html  200
