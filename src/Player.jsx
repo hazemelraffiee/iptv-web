@@ -6,8 +6,8 @@ import { useShortEpg } from './queries.js'
 import Modal from './components/Modal.jsx'
 
 // Plays a stream in a modal.
-//   - Live:   tries HLS (.m3u8) first; on fatal error auto-falls back to
-//             raw MPEG-TS via mpegts.js (.ts). Shows an EPG panel.
+//   - Live:   tries MPEG-TS first (lower latency, no manifest issues on flaky
+//             IPTV servers); falls back to HLS on unrecoverable error. Shows EPG.
 //   - VOD/ep: plays the given url (HLS or progressive mp4).
 export default function Player({ kind, streamId, url, title, onClose }) {
   const videoRef = useRef(null)
@@ -18,8 +18,11 @@ export default function Player({ kind, streamId, url, title, onClose }) {
   const tsUrl = isLive ? api.liveTsUrl(streamId) : null
 
   const [mode, setMode] = useState(
-    isLive || (url && url.includes('.m3u8')) ? 'hls' : 'native',
+    isLive ? 'mpegts' : url && url.includes('.m3u8') ? 'hls' : 'native',
   )
+  // Incrementing this retriggers the effect for mpegts reconnects without
+  // changing mode (setMode('mpegts') is a no-op when already in mpegts).
+  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
     const video = videoRef.current
@@ -28,16 +31,49 @@ export default function Player({ kind, streamId, url, title, onClose }) {
     let hls
     let mts
 
-    if (mode === 'hls') {
+    if (mode === 'mpegts') {
+      if (mpegts.isSupported()) {
+        mts = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: tsUrl })
+        mts.attachMediaElement(video)
+        mts.on(mpegts.Events.ERROR, (errType) => {
+          if (errType === mpegts.ErrorTypes.NETWORK_ERROR && retryCount < 3) {
+            setRetryCount(c => c + 1)   // reconnect: re-runs this effect
+          } else {
+            setMode('hls')
+          }
+        })
+        mts.load()
+        video.play().catch(() => {})
+      } else {
+        // Safari / no MSE for TS — go straight to HLS
+        setMode('hls')
+      }
+    } else if (mode === 'hls') {
       if (Hls.isSupported()) {
-        hls = new Hls({ enableWorker: true, lowLatencyMode: false })
+        hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          liveDurationInfinity: true,   // don't let the player think the stream ended
+          backBufferLength: 0,          // free memory behind playhead
+          nudgeMaxRetry: 20,            // default 3; prevents stall-death on slow segments
+          startFragPrefetch: true,
+          // Retry policy — IPTV servers are flaky; defaults are far too low
+          manifestLoadingMaxRetry: 6,   // default 1 (!)
+          manifestLoadingRetryDelay: 1000,
+          levelLoadingMaxRetry: 6,      // default 4
+          levelLoadingRetryDelay: 1000,
+          fragLoadingMaxRetry: 10,      // default 6
+          fragLoadingRetryDelay: 1000,
+        })
         hls.loadSource(hlsUrl)
         hls.attachMedia(video)
         hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}))
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (!data.fatal) return
-          if (isLive) {
-            setMode('mpegts')
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError()     // soft recovery before giving up
+          } else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            hls.startLoad()             // restart fetch on transient network blip
           } else {
             setError(`Playback error: ${data.details}`)
           }
@@ -45,20 +81,7 @@ export default function Player({ kind, streamId, url, title, onClose }) {
       } else {
         video.src = hlsUrl
         video.play().catch(() => {})
-        video.onerror = () =>
-          isLive ? setMode('mpegts') : setError('Cannot play this stream.')
-      }
-    } else if (mode === 'mpegts') {
-      if (mpegts.isSupported()) {
-        mts = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: tsUrl })
-        mts.attachMediaElement(video)
-        mts.on(mpegts.Events.ERROR, () =>
-          setError('This channel could not be played as HLS or raw TS.'),
-        )
-        mts.load()
-        video.play().catch(() => {})
-      } else {
-        setError('MPEG-TS playback is not supported in this browser.')
+        video.onerror = () => setError('Cannot play this stream.')
       }
     } else {
       video.src = url
@@ -72,7 +95,7 @@ export default function Player({ kind, streamId, url, title, onClose }) {
       video.removeAttribute('src')
       video.load()
     }
-  }, [mode, hlsUrl, tsUrl, url, isLive])
+  }, [mode, retryCount, hlsUrl, tsUrl, url, isLive])
 
   return (
     <Modal titleId="player-title" className="player" onClose={onClose}>
@@ -82,7 +105,7 @@ export default function Player({ kind, streamId, url, title, onClose }) {
         </span>
         {isLive && (
           <span className="player-mode" title="Active playback transport">
-            {mode === 'hls' ? 'HLS' : 'MPEG-TS'}
+            {mode === 'mpegts' ? 'MPEG-TS' : 'HLS'}
           </span>
         )}
         <button className="close-btn" aria-label="Close player" onClick={onClose}>
