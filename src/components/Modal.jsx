@@ -5,7 +5,7 @@ const FOCUSABLE =
 
 // Accessible modal shell: backdrop click + Escape to close, role="dialog" with
 // aria-modal, a focus trap (Tab/Shift+Tab cycle within), and focus restoration
-// to the element that opened it. Shared by <Player> and <SeriesModal>.
+// to the element that opened it. Used by <Player>.
 export default function Modal({ titleId, className, onClose, children }) {
   const ref = useRef(null)
   const restoreRef = useRef(null)

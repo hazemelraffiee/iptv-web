@@ -15,7 +15,7 @@ import Thumb from './components/Thumb.jsx'
 import Logo from './components/Logo.jsx'
 import DownloadButton from './components/DownloadButton.jsx'
 import Player from './Player.jsx'
-import SeriesModal from './SeriesModal.jsx'
+import SeriesPage from './SeriesPage.jsx'
 import Login from './Login.jsx'
 import Landing from './Landing.jsx'
 import { useFavorites, favId } from './favorites.js'
@@ -71,10 +71,15 @@ export default function App() {
   // wrong screen (login form when already authed, or catalog when not).
   if (path === '/login') return creds ? null : <Login />
   if (!creds) return null
-  return <Authed tab={tab} setTab={setTab} onLogout={logout} />
+  // A series sub-route (/app/series/:id) renders the full Series page in place
+  // of the catalog grid; everything else is the normal tabbed browser.
+  const seriesId = path.match(/^\/app\/series\/(.+)$/)?.[1] ?? null
+  return (
+    <Authed tab={tab} setTab={setTab} onLogout={logout} seriesId={seriesId} />
+  )
 }
 
-function Authed({ tab, setTab, onLogout }) {
+function Authed({ tab, setTab, onLogout, seriesId }) {
   const { data: account, error: accountErr } = useAccount()
 
   return (
@@ -85,13 +90,16 @@ function Authed({ tab, setTab, onLogout }) {
           <button
             key={t.key}
             className={t.key === tab ? 'tab active' : 'tab'}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              if (seriesId) navigate('/app') // leave the series page back to the grid
+              setTab(t.key)
+            }}
           >
             {t.label}
           </button>
         ))}
       </nav>
-      <Browser kind={tab} />
+      {seriesId ? <SeriesPage seriesId={seriesId} /> : <Browser kind={tab} />}
     </div>
   )
 }
@@ -133,7 +141,6 @@ function Browser({ kind }) {
   const [catSearch, setCatSearch] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [playing, setPlaying] = useState(null)
-  const [seriesPick, setSeriesPick] = useState(null)
 
   const debouncedSearch = useDebounce(search, 200)
   const searching = debouncedSearch.trim().length >= 2
@@ -191,7 +198,7 @@ function Browser({ kind }) {
         title: item.name,
       })
     } else {
-      setSeriesPick(item)
+      navigate('/app/series/' + item.series_id) // open the dedicated Series page
     }
   }
 
@@ -297,17 +304,6 @@ function Browser({ kind }) {
         )}
       </main>
 
-      {seriesPick && (
-        <SeriesModal
-          series={seriesPick}
-          onClose={() => setSeriesPick(null)}
-          onPlay={(p) => {
-            setSeriesPick(null)
-            setPlaying(p)
-          }}
-        />
-      )}
-
       {playing && (
         <Player
           kind={playing.kind}
@@ -342,7 +338,7 @@ function Card({ item, kind, isFav, onToggleFav, onOpen, onPrefetch }) {
   const portrait = kind === 'movies' || kind === 'series'
 
   // Movies are a single progressive file → offer a direct download. Series are
-  // a folder of episodes, so their download lives per-episode in SeriesModal.
+  // a folder of episodes, so their download lives per-episode on the Series page.
   const ext = item.container_extension || 'mp4'
   const downloadUrl =
     kind === 'movies' ? api.vodStreamUrl(item.stream_id, ext) : null
