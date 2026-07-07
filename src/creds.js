@@ -95,6 +95,20 @@ export function getLastUrl() {
   }
 }
 
+// Optional build-time credentials for self-hosters who don't want to type their
+// details each time. Set VITE_XTREAM_URL / _USERNAME / _PASSWORD in .env (they
+// are baked into the bundle at build, so ONLY for a private single-user deploy —
+// never the public app). Used purely to prefill the login form; the user still
+// clicks Connect, and creds still validate + persist to localStorage as usual.
+export function getEnvCreds() {
+  const e = import.meta.env
+  return {
+    url: e.VITE_XTREAM_URL || '',
+    username: e.VITE_XTREAM_USERNAME || '',
+    password: e.VITE_XTREAM_PASSWORD || '',
+  }
+}
+
 // Reactive hook: re-renders on login/logout (and cross-tab changes).
 export function useCreds() {
   return useSyncExternalStore(subscribe, getSnapshot, () => null)

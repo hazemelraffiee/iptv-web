@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as api from './api.js'
-import { setCreds, getLastUrl } from './creds.js'
+import { setCreds, getLastUrl, getEnvCreds } from './creds.js'
 import { navigate } from './router.js'
 import Logo from './components/Logo.jsx'
 
@@ -8,12 +8,17 @@ import Logo from './components/Logo.jsx'
 // hitting the account endpoint THROUGH the proxy before storing anything. Only
 // on a confirmed-active account do we persist creds to localStorage.
 export default function Login() {
-  // Prefill the provider URL remembered from a previous session (logout keeps
-  // the URL but forgets username/password). Empty string on first ever visit.
-  const remembered = getLastUrl()
+  // Prefill order: build-time env creds (VITE_XTREAM_*, for self-hosters) win,
+  // else the provider URL remembered from a previous session (logout keeps the
+  // URL but forgets username/password). Empty on a first-ever visit with no env.
+  const env = getEnvCreds()
+  const remembered = env.url || getLastUrl()
+  // All three env creds present → the form is fully prefilled, so skip the
+  // fields and focus the Connect button (the only thing left to do).
+  const envComplete = !!(env.url && env.username && env.password)
   const [url, setUrl] = useState(remembered)
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const [username, setUsername] = useState(env.username)
+  const [password, setPassword] = useState(env.password)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
@@ -106,7 +111,7 @@ export default function Login() {
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             disabled={busy}
-            autoFocus={!remembered}
+            autoFocus={!remembered && !envComplete}
           />
         </label>
 
@@ -119,7 +124,7 @@ export default function Login() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             disabled={busy}
-            autoFocus={!!remembered}
+            autoFocus={!!remembered && !envComplete}
           />
         </label>
 
@@ -137,7 +142,12 @@ export default function Login() {
 
         {error && <div className="login-error">{error}</div>}
 
-        <button className="login-submit" type="submit" disabled={busy}>
+        <button
+          className="login-submit"
+          type="submit"
+          disabled={busy}
+          autoFocus={envComplete}
+        >
           {busy ? 'Checking…' : 'Connect'}
         </button>
       </form>
