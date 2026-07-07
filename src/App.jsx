@@ -20,7 +20,7 @@ import Login from './Login.jsx'
 import Landing from './Landing.jsx'
 import { useFavorites, favId } from './favorites.js'
 import { useCreds, clearCreds, QUERY_CACHE_KEY } from './creds.js'
-import { useRoute, navigate, replace } from './router.js'
+import { useRoute, navigate, replace, toUrl } from './router.js'
 import { useHead } from './hooks/useHead.js'
 
 const TABS = [
@@ -51,7 +51,7 @@ export default function App() {
     const p = new URLSearchParams(window.location.search)
     if (!p.has('app')) return
     if (creds) replace('/app')
-    else window.history.replaceState(null, '', '/') // strip marker, stay on landing
+    else window.history.replaceState(null, '', toUrl('/')) // strip marker, stay on landing
   }, []) // run once on launch
 
 

@@ -7,7 +7,12 @@
 // `__base`. See shared/proxy.js for the contract.
 import { getCreds, credsBase } from './creds.js'
 
-const API = '/api/player_api.php'
+// Same-origin proxy endpoints, rooted at the app's mount prefix (Vite base). At the
+// domain root BASE_URL is '/', so these are '/api/...' and '/stream/...' exactly as
+// before; under a sub-path build (VITE_BASE=/iptv/) they become '/iptv/api/...' etc.,
+// which the fronting proxy strips back to '/api/...' before the function sees them.
+const BASE_URL = import.meta.env.BASE_URL
+const API = `${BASE_URL}api/player_api.php`
 
 // Auth params attached to every API request. Pass explicit `creds` to validate
 // a candidate login before it is stored (Login.jsx); otherwise read localStorage.
@@ -75,7 +80,7 @@ function playUrl(type, id, ext) {
     p: c.password,
     __base: credsBase(c),
   })
-  return `/stream/play?${qs.toString()}`
+  return `${BASE_URL}stream/play?${qs.toString()}`
 }
 
 export const liveStreamUrl = (id) => playUrl('live', id, 'm3u8') // HLS

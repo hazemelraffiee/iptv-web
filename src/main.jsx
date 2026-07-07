@@ -4,6 +4,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { queryClient, persister } from './queryClient.js'
 import { credsBuster } from './creds.js'
+import { toApp } from './router.js'
 import App from './App.jsx'
 import './styles.css'
 
@@ -30,7 +31,7 @@ const tree = (
 // with no matching tree — discard the markup and render fresh to avoid a
 // hydration mismatch.
 const root = document.getElementById('root')
-if (window.location.pathname === '/' && root.firstChild) {
+if (toApp(window.location.pathname) === '/' && root.firstChild) {
   hydrateRoot(root, tree)
 } else {
   createRoot(root).render(tree)
@@ -38,7 +39,14 @@ if (window.location.pathname === '/' && root.firstChild) {
 
 // Register the PWA service worker — production only, so it never interferes
 // with Vite's dev server / HMR. It caches just the static shell (see public/sw.js).
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Only at the domain root: public/sw.js hard-codes root paths (/assets, /index.html),
+// so we skip it for a sub-path build (VITE_BASE=/iptv/) — the app runs online-only
+// there, which is fine for the tailnet deployment.
+if (
+  import.meta.env.PROD &&
+  import.meta.env.BASE_URL === '/' &&
+  'serviceWorker' in navigator
+) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   })

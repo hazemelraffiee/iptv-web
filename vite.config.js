@@ -54,6 +54,11 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
 
   return {
+    // Public base path. Default '/' (Cloudflare Pages at the domain root); override
+    // with VITE_BASE=/iptv/ to serve under a sub-path behind `tailscale serve
+    // --set-path /iptv`. Asset URLs, %BASE_URL% in index.html and the router prefix
+    // all derive from this.
+    base: process.env.VITE_BASE || '/',
     plugins: [
       react(),
       iptvProxy(env),
